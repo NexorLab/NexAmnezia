@@ -7,6 +7,10 @@ const configBox = document.getElementById("config");
 const clientPublicKeyBox =
     document.getElementById("clientPublicKey");
 
+const clientPrivateKeyBox = document.getElementById("clientPrivateKey");
+const privateKeyVisibilityBtn = document.getElementById("privateKeyVisibilityBtn");
+const warpApiUrlInput = document.getElementById("warpApiUrl");
+
 const endpointList =
     document.getElementById("endpointList");
 
@@ -116,6 +120,169 @@ let warpData = null;
  * ==========================================
  */
 
+function getConnectionMode() {
+
+    const selected = document.querySelector(
+        'input[name="connectionMode"]:checked'
+    );
+
+    return selected && selected.value === "custom"
+        ? "custom"
+        : "warp";
+}
+
+
+/*
+ * Update fields according to the selected connection mode.
+ */
+
+function updateConnectionModeUI() {
+
+    const isCustom =
+        getConnectionMode() === "custom";
+
+    const warpSettings =
+        document.getElementById("warpEndpointSettings");
+
+    const addressInput =
+        document.getElementById("address");
+
+    const addressLabel =
+        document.querySelector('label[for="address"]');
+
+    const serverPublicKeyHelp =
+        document.getElementById("serverPublicKeyHelp");
+
+    const serverPublicKeyInput =
+        document.getElementById("publicKey");
+
+    warpSettings.classList.toggle("hidden", isCustom);
+    warpApiUrlInput.disabled = isCustom;
+
+    addressInput.disabled = !isCustom;
+
+    addressInput.placeholder = isCustom
+        ? "Example: 10.0.0.2/32"
+        : "Assigned automatically by Cloudflare WARP";
+
+    if (addressLabel) {
+        addressLabel.textContent = isCustom
+            ? "Client Address"
+            : "Client Address (assigned by WARP)";
+    }
+
+    serverPublicKeyHelp.textContent = isCustom
+        ? "Required. Enter the public key of your WireGuard or AmneziaWG server."
+        : "Optional. The WARP server public key is used automatically unless you enter a different key.";
+
+    serverPublicKeyInput.placeholder = isCustom
+        ? "Required - Server public key"
+        : "Optional - Server public key";
+
+    configBox.value = "";
+}
+
+function getValidatedWarpApiUrl() {
+
+    const value = getValue("warpApiUrl");
+
+    if (!value) {
+        alert("Please enter your WARP API Endpoint.");
+        return null;
+    }
+
+    let parsed;
+
+    try {
+        parsed = new URL(value);
+    } catch (error) {
+        alert("Please enter a valid WARP API URL.");
+        return null;
+    }
+
+    const isLocalHost = [
+        "localhost",
+        "127.0.0.1",
+        "[::1]"
+    ].includes(parsed.hostname);
+
+    if (
+        parsed.protocol !== "https:" &&
+        !(parsed.protocol === "http:" && isLocalHost)
+    ) {
+        alert("WARP API must use HTTPS. HTTP is allowed only for localhost.");
+        return null;
+    }
+
+    if (
+        parsed.username ||
+        parsed.password ||
+        parsed.search ||
+        parsed.hash
+    ) {
+        alert("WARP API URL must not contain credentials, query parameters, or fragments.");
+        return null;
+    }
+
+    const pathname =
+        parsed.pathname.replace(/\/+$/, "") || "/";
+
+    if (pathname === "/") {
+        parsed.pathname = "/warp";
+    } else if (!pathname.endsWith("/warp")) {
+        alert("WARP API URL must point to the /warp endpoint.");
+        return null;
+    } else {
+        parsed.pathname = pathname;
+    }
+
+    return parsed.href;
+}
+
+
+/*
+ * Restore the saved WARP API URL.
+ */
+
+function restoreWarpApiUrl() {
+
+    try {
+        warpApiUrlInput.value =
+            window.localStorage.getItem("nexamnezia.warpApiUrl") || "";
+    } catch (error) {
+        // Continue without persistent browser storage.
+    }
+}
+
+
+/*
+ * Save the WARP API URL locally in this browser.
+ */
+
+function persistWarpApiUrl() {
+
+    try {
+
+        const value =
+            warpApiUrlInput.value.trim();
+
+        if (value) {
+            window.localStorage.setItem(
+                "nexamnezia.warpApiUrl",
+                value
+            );
+        } else {
+            window.localStorage.removeItem(
+                "nexamnezia.warpApiUrl"
+            );
+        }
+
+    } catch (error) {
+        // Continue without persistent browser storage.
+    }
+}
+
+
 function getValue(id) {
 
     const element = document.getElementById(id);
@@ -168,37 +335,45 @@ function bytesToBase64(bytes) {
 
 function generateClientKeys() {
 
-    if (typeof nacl === "undefined") {
+    if (
+        typeof nacl === "undefined" ||
+        !nacl.box ||
+        !nacl.box.keyPair ||
+        typeof nacl.box.keyPair.fromSecretKey !== "function"
+    ) {
 
-        alert(
-            "Cryptographic library failed to load."
-        );
+        alert("Cryptographic library failed to load.");
 
         return false;
     }
 
+    try {
 
-    const keyPair =
-        nacl.box.keyPair();
+        const keyPair = nacl.box.keyPair();
 
+        clientPrivateKey =
+            bytesToBase64(keyPair.secretKey);
 
-    clientPrivateKey =
-        bytesToBase64(
-            keyPair.secretKey
-        );
+        clientPublicKey =
+            bytesToBase64(keyPair.publicKey);
 
+        clientPrivateKeyBox.value =
+            clientPrivateKey;
 
-    clientPublicKey =
-        bytesToBase64(
-            keyPair.publicKey
-        );
+        clientPublicKeyBox.value =
+            clientPublicKey;
 
+        warpData = null;
+        configBox.value = "";
 
-    clientPublicKeyBox.value =
-        clientPublicKey;
+        return true;
 
+    } catch (error) {
 
-    return true;
+        alert("Could not generate client keys.");
+
+        return false;
+    }
 }
 
 
@@ -214,25 +389,95 @@ function isValidBase64Key(value) {
         return false;
     }
 
+    const normalized = value.trim();
+
+    if (!/^[A-Za-z0-9+/]{43}=$/.test(normalized)) {
+        return false;
+    }
 
     try {
 
-        const normalized =
-            value.trim();
+        const decoded = atob(normalized);
 
-
-        if (normalized.length !== 44) {
-            return false;
-        }
-
-
-        const decoded =
-            atob(normalized);
-
-
-        return decoded.length === 32;
+        return (
+            decoded.length === 32 &&
+            btoa(decoded) === normalized
+        );
 
     } catch (error) {
+
+        return false;
+    }
+}
+
+
+/*
+ * Synchronize the private key input and derive its public key.
+ */
+
+function syncClientKeyFromInput() {
+
+    const value =
+        clientPrivateKeyBox.value.trim();
+
+    if (value !== clientPrivateKey) {
+
+        clientPrivateKey = value;
+        clientPublicKey = "";
+
+        clientPublicKeyBox.value = "";
+
+        // A WARP registration belongs to the previous client key.
+        warpData = null;
+
+        configBox.value = "";
+    }
+
+    if (!isValidBase64Key(value)) {
+
+        clientPublicKey = "";
+        clientPublicKeyBox.value = "";
+
+        return false;
+    }
+
+    if (clientPublicKey) {
+        return true;
+    }
+
+    if (
+        typeof nacl === "undefined" ||
+        !nacl.box ||
+        !nacl.box.keyPair ||
+        typeof nacl.box.keyPair.fromSecretKey !== "function"
+    ) {
+        return false;
+    }
+
+    try {
+
+        const binary = atob(value);
+        const secretKey = new Uint8Array(binary.length);
+
+        for (let i = 0; i < binary.length; i++) {
+            secretKey[i] = binary.charCodeAt(i);
+        }
+
+        const keyPair =
+            nacl.box.keyPair.fromSecretKey(secretKey);
+
+        clientPublicKey =
+            bytesToBase64(keyPair.publicKey);
+
+        clientPublicKeyBox.value =
+            clientPublicKey;
+
+        return true;
+
+    } catch (error) {
+
+        clientPublicKey = "";
+        clientPublicKeyBox.value = "";
 
         return false;
     }
@@ -782,7 +1027,10 @@ function validateFields() {
     }
 
 
-    if (!getValue("address")) {
+    if (
+        getConnectionMode() === "custom" &&
+        !getValue("address")
+    ) {
 
         alert(
             "Please enter a client address."
@@ -907,18 +1155,28 @@ function validateFields() {
 
 
     /*
-     * Server Public Key is optional.
+     * Server Public Key:
+     * Required for Custom Server, optional for WARP.
      */
 
     const serverPublicKey =
         getValue("publicKey");
 
+    if (
+        getConnectionMode() === "custom" &&
+        !serverPublicKey
+    ) {
+
+        alert(
+            "Server Public Key is required in Custom Server mode."
+        );
+
+        return false;
+    }
 
     if (
         serverPublicKey &&
-        !isValidBase64Key(
-            serverPublicKey
-        )
+        !isValidBase64Key(serverPublicKey)
     ) {
 
         alert(
@@ -947,18 +1205,16 @@ function validateFields() {
 
 
     /*
-     * Generate client keys if needed.
+     * Validate the client private key and derive its public key.
      */
 
-    if (
-        !clientPrivateKey ||
-        !clientPublicKey
-    ) {
+    if (!syncClientKeyFromInput()) {
 
-        if (!generateClientKeys()) {
-            return false;
-        }
+        alert(
+            "Please enter a valid 32-byte Base64 Client Private Key."
+        );
 
+        return false;
     }
 
 
@@ -978,221 +1234,234 @@ async function generateConfig() {
         return;
     }
 
+    const mode = getConnectionMode();
+
+    const selectedServer = getValue("server");
+    const selectedPort = getNumber("port");
+
+    // Add brackets around IPv6 addresses when formatting the endpoint.
+    const endpointHost =
+        selectedServer.includes(":") &&
+        !selectedServer.startsWith("[")
+            ? `[${selectedServer}]`
+            : selectedServer;
+
+    const server =
+        `${endpointHost}:${selectedPort}`;
+
+    let address = "";
+    let serverPublicKey = "";
 
     /*
-     * Get a real WARP configuration.
-     *
-     * The result is cached so repeated clicks
-     * do not create additional WARP registrations.
+     * ==========================================
+     * WARP MODE
+     * ==========================================
      */
 
-    if (!warpData) {
+    if (mode === "warp") {
 
-        try {
+        const warpApiUrl = warpData
+            ? null
+            : getValidatedWarpApiUrl();
 
-            generateBtn.disabled = true;
+        if (!warpData && !warpApiUrl) {
+            return;
+        }
 
-            generateBtn.textContent =
-                "Connecting to WARP...";
+        /*
+         * Register with Cloudflare only when no
+         * cached registration exists for this key.
+         */
 
+        if (!warpData) {
 
-            const response =
-                await fetch(
-                    "https://nexamnezia-api.nexpanelpro.workers.dev/warp",
+            try {
+
+                generateBtn.disabled = true;
+
+                generateBtn.textContent =
+                    "Connecting to WARP...";
+
+                const response = await fetch(
+                    warpApiUrl,
                     {
                         method: "POST",
 
                         headers: {
-                            "Content-Type":
-                                "application/json"
+                            "Content-Type": "application/json"
                         },
 
                         body: JSON.stringify({
-                            publicKey:
-                                clientPublicKey
+                            publicKey: clientPublicKey
                         })
                     }
                 );
 
+                const data = await response.json();
 
-            const data =
-                await response.json();
+                if (
+                    response.status === 429 ||
+                    data?.code === "WARP_RATE_LIMITED"
+                ) {
 
+                    const retryAfter =
+                        data?.retryAfter || "";
 
-            if (
-                !response.ok ||
-                !data.ok
-            ) {
+                    const retryMessage = retryAfter
+                        ? ` Retry-After: ${retryAfter}.`
+                        : " Please wait before trying again.";
 
-                throw new Error(
-                    data.error ||
-                    "WARP API request failed."
+                    throw new Error(
+                        "Cloudflare is temporarily limiting WARP registrations (HTTP 429)." +
+                        retryMessage
+                    );
+                }
+
+                if (!response.ok || !data?.ok) {
+
+                    throw new Error(
+                        typeof data?.error === "string"
+                            ? data.error
+                            : "WARP API request failed."
+                    );
+                }
+
+                warpData = data;
+
+            } catch (error) {
+
+                console.error(
+                    "NexAmnezia: WARP configuration request failed."
                 );
 
-            }
-
-
-            /*
-             * Make sure the required WARP
-             * information exists.
-             */
-
-            if (
-                !data.config ||
-                !data.config.peer ||
-                !data.config.peer.publicKey ||
-                !data.config.peer.endpoint
-            ) {
-
-                throw new Error(
-                    "WARP API returned an incomplete configuration."
+                alert(
+                    "Could not get a WARP configuration.\n\n" +
+                    error.message
                 );
 
+                return;
+
+            } finally {
+
+                generateBtn.disabled = false;
+
+                generateBtn.textContent =
+                    "Generate Config";
             }
-
-
-            warpData = data;
-
-
-        } catch (error) {
-
-            console.error(
-                "NexAmnezia WARP error:",
-                error
-            );
-
-
-            alert(
-                "Could not get a WARP configuration.\n\n" +
-                error.message
-            );
-
-
-            return;
-
-        } finally {
-
-            generateBtn.disabled = false;
-
-            generateBtn.textContent =
-                "Generate Config";
-
         }
 
+        /*
+         * Validate the cached or newly received
+         * WARP configuration.
+         */
+
+        const warpInterface =
+            warpData?.config?.interface;
+
+        const warpPeer =
+            warpData?.config?.peer;
+
+        if (
+            !warpInterface ||
+            typeof warpInterface.ipv4 !== "string" ||
+            !warpInterface.ipv4 ||
+            !warpPeer ||
+            !isValidBase64Key(warpPeer.publicKey)
+        ) {
+
+            warpData = null;
+
+            alert(
+                "WARP API returned an incomplete or invalid configuration."
+            );
+
+            return;
+        }
+
+        address = warpInterface.ipv4;
+
+        if (!address.includes("/")) {
+            address += "/32";
+        }
+
+        // Allow an optional server public key override.
+        serverPublicKey =
+            getValue("publicKey") || warpPeer.publicKey;
     }
 
-
     /*
-     * WARP values
+     * ==========================================
+     * CUSTOM SERVER MODE
+     * ==========================================
      */
 
-    const warpInterface =
-        warpData.config.interface;
+    else {
 
+        // No Cloudflare Worker request is made here.
+        address = getValue("address");
 
-    const warpPeer =
-        warpData.config.peer;
-
-
-    const selectedServer =
-    getValue("server");
-
-    
-    const selectedPort =
-        getNumber("port");
-
-    
-    const server =
-        `${selectedServer}:${selectedPort}`;
-
-
-    console.log("Selected Endpoint:", server);
-
-
-    // Prefer the user-supplied key for a custom endpoint; fall back to WARP's key.
-    const serverPublicKey =
-        getValue("publicKey") || warpPeer.publicKey;
-
-
-    /*
-     * Use the real WARP IPv4 address.
-     *
-     * WARP returns it without the CIDR suffix,
-     * so /32 is added for WireGuard.
-     */
-
-    let address =
-        warpInterface.ipv4;
-
-
-    if (
-        address &&
-        !address.includes("/")
-    ) {
-
-        address += "/32";
-
+        serverPublicKey =
+            getValue("publicKey");
     }
 
-
     /*
-     * User-controlled settings
+     * Final connection data validation.
      */
 
-    const mtu =
-        getNumber("mtu");
+    if (!isValidBase64Key(serverPublicKey)) {
 
+        alert(
+            "The Server Public Key is missing or invalid."
+        );
 
-    const dns =
-        getValue("dns");
+        return;
+    }
 
+    if (!address) {
 
-    const jc =
-        getNumber("jc");
+        alert(
+            "Client Address is missing."
+        );
 
+        return;
+    }
 
-    const jmin =
-        getNumber("jmin");
+    /*
+     * ==========================================
+     * COMMON USER SETTINGS
+     * ==========================================
+     */
 
+    const mtu = getNumber("mtu");
 
-    const jmax =
-        getNumber("jmax");
+    const dns = getValue("dns");
 
+    const jc = getNumber("jc");
+    const jmin = getNumber("jmin");
+    const jmax = getNumber("jmax");
 
-    const s1 =
-        getNumber("s1");
-
-
-    const s2 =
-        getNumber("s2");
+    const s1 = getNumber("s1");
+    const s2 = getNumber("s2");
 
     const s3 = getNumber("s3");
     const s4 = getNumber("s4");
+
     const awgVersion = awgVersionSelect.value;
 
-    const h1 =
-        getValue("h1");
+    const h1 = getValue("h1");
+    const h2 = getValue("h2");
+    const h3 = getValue("h3");
+    const h4 = getValue("h4");
 
+    const allowedIPs = getValue("allowedIPs");
 
-    const h2 =
-        getValue("h2");
+    const keepalive = getNumber("keepalive");
 
-
-    const h3 =
-        getValue("h3");
-
-
-    const h4 =
-        getValue("h4");
-
-
-    const allowedIPs =
-        getValue("allowedIPs");
-
-
-    const keepalive =
-        getNumber("keepalive");
-
+    /*
+     * ==========================================
+     * BUILD CONFIGURATION
+     * ==========================================
+     */
 
     const lines = [
 
@@ -1220,9 +1489,21 @@ async function generateConfig() {
 
     ];
 
+    /*
+     * AWG 2.0 parameters.
+     */
+
     if (awgVersion === "2.0") {
-        lines.push(`S3 = ${s3}`, `S4 = ${s4}`);
+
+        lines.push(
+            `S3 = ${s3}`,
+            `S4 = ${s4}`
+        );
     }
+
+    /*
+     * H1-H4 parameters.
+     */
 
     lines.push(
         `H1 = ${h1}`,
@@ -1231,56 +1512,27 @@ async function generateConfig() {
         `H4 = ${h4}`
     );
 
-
     /*
-     * I1-I5
+     * I1-I5 camouflage parameters.
      */
 
-    if (
-        enableIParameters.checked
-    ) {
+    if (enableIParameters.checked) {
 
-        const i1 =
-            getValue("i1");
+        const i1 = getValue("i1");
+        const i2 = getValue("i2");
+        const i3 = getValue("i3");
+        const i4 = getValue("i4");
+        const i5 = getValue("i5");
 
-        const i2 =
-            getValue("i2");
-
-        const i3 =
-            getValue("i3");
-
-        const i4 =
-            getValue("i4");
-
-        const i5 =
-            getValue("i5");
-
-
-        if (i1) {
-            lines.push(`I1 = ${i1}`);
-        }
-
-        if (i2) {
-            lines.push(`I2 = ${i2}`);
-        }
-
-        if (i3) {
-            lines.push(`I3 = ${i3}`);
-        }
-
-        if (i4) {
-            lines.push(`I4 = ${i4}`);
-        }
-
-        if (i5) {
-            lines.push(`I5 = ${i5}`);
-        }
-
+        if (i1) lines.push(`I1 = ${i1}`);
+        if (i2) lines.push(`I2 = ${i2}`);
+        if (i3) lines.push(`I3 = ${i3}`);
+        if (i4) lines.push(`I4 = ${i4}`);
+        if (i5) lines.push(`I5 = ${i5}`);
     }
 
-
     /*
-     * Real WARP Peer
+     * Peer configuration.
      */
 
     lines.push(
@@ -1297,30 +1549,23 @@ async function generateConfig() {
 
     );
 
-    // Only include PersistentKeepalive when the user supplied a value.
+    /*
+     * PersistentKeepalive is optional.
+     */
+
     if (getValue("keepalive") !== "") {
-        lines.push(`PersistentKeepalive = ${keepalive}`);
+
+        lines.push(
+            `PersistentKeepalive = ${keepalive}`
+        );
     }
 
-
     /*
-     * Display configuration
+     * Display generated configuration.
      */
 
     configBox.value =
         lines.join("\n");
-
-
-    /*
-     * Log WARP account information
-     * for the next UI step.
-     */
-
-    console.log(
-        "WARP Account Details:",
-        warpData.account
-    );
-
 }
 
 /*
@@ -1355,6 +1600,43 @@ document
  */
 
 awgVersionSelect.addEventListener("change", updateAwgVersionVisibility);
+
+document.querySelectorAll(
+    'input[name="connectionMode"]'
+).forEach((radio) => {
+    radio.addEventListener("change", updateConnectionModeUI);
+});
+
+warpApiUrlInput.addEventListener("change", () => {
+    persistWarpApiUrl();
+
+    // A cached WARP registration belongs to the previous API configuration.
+    warpData = null;
+
+    configBox.value = "";
+});
+
+// Update the public key whenever the private key changes.
+clientPrivateKeyBox.addEventListener(
+    "input",
+    syncClientKeyFromInput
+);
+
+// Show or hide the private key.
+privateKeyVisibilityBtn.addEventListener(
+    "click",
+    () => {
+
+        const shouldShow =
+            clientPrivateKeyBox.type === "password";
+
+        clientPrivateKeyBox.type =
+            shouldShow ? "text" : "password";
+
+        privateKeyVisibilityBtn.textContent =
+            shouldShow ? "Hide" : "Show";
+    }
+);
 
 
 /*
@@ -1551,6 +1833,10 @@ downloadBtn.addEventListener(
  */
 
 buildEndpointList();
+
+restoreWarpApiUrl();
+
+updateConnectionModeUI();
 
 selectDefaultEndpoint();
 

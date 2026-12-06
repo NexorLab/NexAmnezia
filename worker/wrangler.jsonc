@@ -1,0 +1,16 @@
+{
+  "name": "nexamnezia-api",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-06",
+  "workers_dev": true,
+  "ratelimits": [
+    {
+      "name": "WARP_REGISTRATION_LIMITER",
+      "namespace_id": "682741905",
+      "simple": {
+        "limit": 5,
+        "period": 60
+      }
+    }
+  ]
+}
