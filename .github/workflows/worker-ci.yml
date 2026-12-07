@@ -1,0 +1,57 @@
+name: Worker CI
+
+on:
+  push:
+    branches:
+      - main
+      - nex-awg-2-upgrade
+      - nex-dual-mode
+    paths:
+      - "worker/**"
+      - "script.js"
+      - ".github/workflows/worker-ci.yml"
+
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "worker/**"
+      - "script.js"
+      - ".github/workflows/worker-ci.yml"
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  worker:
+    name: Test and validate Worker
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: worker/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+        working-directory: worker
+
+      - name: Check web application syntax
+        run: node --check script.js
+
+      - name: Run Worker tests
+        run: npm test
+        working-directory: worker
+
+      - name: Validate Worker build
+        run: npm run dry-run
+        working-directory: worker

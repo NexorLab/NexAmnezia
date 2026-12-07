@@ -8,7 +8,7 @@
 
     <link rel="stylesheet" href="style.css">
 
-    <script src="https://cdn.jsdelivr.net/npm/tweetnacl@1.0.3/nacl-fast.min.js"></script>
+    <script src="vendor/nacl-fast.min.js"></script>
 </head>
 
 <body>
@@ -29,112 +29,104 @@
 
         <section class="card">
 
+            <h2>Connection Mode</h2>
+
+            <div class="mode-selector">
+
+                <label class="mode-option">
+                    <input type="radio" name="connectionMode"
+                           id="modeWarp" value="warp" checked>
+                    <span class="mode-content">
+                        <strong>WARP Mode</strong>
+                        <small>Generate a configuration using Cloudflare WARP.</small>
+                    </span>
+                </label>
+
+                <label class="mode-option">
+                    <input type="radio" name="connectionMode"
+                           id="modeCustom" value="custom">
+                    <span class="mode-content">
+                        <strong>Custom Server</strong>
+                        <small>Generate a configuration for your own WireGuard or AmneziaWG server.</small>
+                    </span>
+                </label>
+
+            </div>
+
+            <div id="warpEndpointSettings" class="conditional-section">
+
+                <h2>WARP API Settings</h2>
+
+                <label for="warpApiUrl">WARP API Endpoint</label>
+                <input
+                    type="url"
+                    id="warpApiUrl"
+                    placeholder="https://your-worker.workers.dev/warp"
+                    autocomplete="url"
+                    spellcheck="false"
+                >
+
+                <p class="help">
+                    Enter your own deployed NexAmnezia Worker URL.
+                    The URL is saved in this browser.
+                </p>
+
+                <h2>WARP Endpoint Presets</h2>
+
+                <div id="endpointList" class="endpoint-list">
+                    <!-- Endpoint presets are loaded by JavaScript -->
+                </div>
+
+                <p class="help">
+                    Select a WARP endpoint or enter an endpoint manually below.
+                </p>
+
+            </div>
+
             <h2>Server Settings</h2>
 
-            <label>Endpoint Presets</label>
+            <label for="server">Endpoint IP / Domain</label>
+            <input type="text" id="server" placeholder="Example: 1.2.3.4">
 
-            <div id="endpointList" class="endpoint-list">
-                <!-- Endpoint presets are loaded by JavaScript -->
+            <label for="port">Endpoint Port</label>
+            <input type="number" id="port" min="1" max="65535"
+                   placeholder="Example: 51820">
+
+            <label for="mtu">MTU</label>
+            <input type="number" id="mtu" min="576" max="9000" value="1280">
+
+            <label for="address">Client Address</label>
+            <input type="text" id="address" value="10.0.0.2/32">
+
+            <label for="dns">DNS</label>
+            <input type="text" id="dns" value="1.1.1.1">
+
+            <h2>Client Keys</h2>
+
+            <label for="clientPrivateKey">Client Private Key</label>
+
+            <div class="key-input-group">
+                <input type="password" id="clientPrivateKey"
+                       placeholder="Generated automatically">
+                <button type="button" id="privateKeyVisibilityBtn"
+                        class="secondary-button">
+                    Show
+                </button>
             </div>
 
             <p class="help">
-                Select a preset above, or enter your own IP / Domain and Port below.
+                A key pair is generated automatically. You can also enter an existing private key.
             </p>
 
-
-            <label for="server">IP / Domain</label>
-
-            <input
-                type="text"
-                id="server"
-                placeholder="Example: 1.2.3.4"
-            >
-
-
-            <label for="port">Port</label>
-
-            <input
-                type="number"
-                id="port"
-                min="1"
-                max="65535"
-                placeholder="Example: 51820"
-            >
-
-            <div class="endpoint-selector">
-
-                <label for="endpointIP">
-                    Endpoint IP
-                </label>
-            
-                <select id="endpointIP">
-                    <option value="">
-                        Select IP
-                    </option>
-                </select>
-            
-                <label for="endpointPort">
-                    Endpoint Port
-                </label>
-            
-                <select id="endpointPort">
-                    <option value="2408">
-                        2408
-                    </option>
-                </select>
-            
-            </div>
-
-
-            <label for="mtu">MTU</label>
-
-            <input
-                type="number"
-                id="mtu"
-                min="576"
-                max="9000"
-                value="1280"
-            >
-
-
-            <label for="address">Client Address</label>
-
-            <input
-                type="text"
-                id="address"
-                value="10.0.0.2/32"
-            >
-
-
-            <label for="dns">DNS</label>
-
-            <input
-                type="text"
-                id="dns"
-                value="1.1.1.1"
-            >
-
-
             <label for="clientPublicKey">Client Public Key</label>
+            <input type="text" id="clientPublicKey" readonly
+                   placeholder="Generated automatically">
 
-            <input
-                type="text"
-                id="clientPublicKey"
-                readonly
-                placeholder="Generated automatically"
-            >
-
-
-            <button
-                type="button"
-                id="newKeysBtn"
-                class="secondary-button"
-            >
+            <button type="button" id="newKeysBtn" class="secondary-button">
                 Generate New Keys
             </button>
 
         </section>
-
 
         <!-- =========================
              JUNK PACKET SETTINGS
@@ -254,18 +246,28 @@
 
 
         <!-- =========================
-             AMNEZIA 1.5
+             AMNEZIAWG VERSION
         ========================== -->
 
         <section class="card">
 
+            <h2>AmneziaWG Version</h2>
+            <label for="awgVersion">Protocol version</label>
+            <select id="awgVersion">
+                <option value="1.5">AmneziaWG 1.5 (compatibility)</option>
+                <option value="2.0" selected>AmneziaWG 2.0</option>
+            </select>
+            <p class="help">
+                Choose the version supported by your server. Version 2.0 adds S3/S4 and supports H parameter ranges.
+            </p>
+
             <div class="section-toggle-row">
 
                 <div>
-                    <h2>Amnezia 1.5</h2>
+                    <h2>Packet Camouflage (I1-I5)</h2>
 
                     <p class="help">
-                        Enable protocol-specific I1-I5 parameters.
+                        Enable protocol-specific I1-I5 parameters (available in AWG 1.5 and 2.0).
                     </p>
                 </div>
 
@@ -275,6 +277,7 @@
                     <input
                         type="checkbox"
                         id="enableIParameters"
+                        checked
                     >
 
                     <span class="slider"></span>
@@ -391,6 +394,18 @@
                 >
 
 
+                <div id="awg2SParameters" class="conditional-section hidden">
+                    <label for="s3">S3 (AWG 2.0)</label>
+                    <input type="number" id="s3" min="0" max="65535" value="0">
+
+                    <label for="s4">S4 (AWG 2.0)</label>
+                    <input type="number" id="s4" min="0" max="65535" value="0">
+                </div>
+
+                <p class="help">
+                    H1-H4 accept a single number or a range such as 100-200. Ranges must not overlap.
+                </p>
+
                 <label for="h1">H1</label>
 
                 <input
@@ -450,8 +465,8 @@
                 placeholder="Optional - Server public key"
             >
 
-            <p class="help">
-                Server Public Key is optional for draft/test configuration.
+            <p class="help" id="serverPublicKeyHelp">
+                Required for Custom Server mode. In WARP Mode, the WARP server public key is used automatically unless you enter a different key.
             </p>
 
 
@@ -475,7 +490,8 @@
                 id="keepalive"
                 min="0"
                 max="65535"
-                value="25"
+                placeholder="Optional (e.g. 25)"
+                value=""
             >
 
         </section>
