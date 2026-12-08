@@ -121,6 +121,81 @@ textarea {
    BUTTONS
 ========================= */
 
+/* =========================
+   SERVER PUBLIC KEY GUIDE
+========================= */
+
+.server-key-guide {
+    margin: 10px 0 16px;
+}
+
+.server-key-guide details {
+    padding: 12px 14px;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    border-radius: 8px;
+    background: rgba(148, 163, 184, 0.08);
+}
+
+.server-key-guide summary {
+    cursor: pointer;
+    font-weight: 600;
+    line-height: 1.5;
+}
+
+.server-key-guide details[open] summary {
+    margin-bottom: 12px;
+}
+
+.server-key-guide p {
+    margin: 8px 0 12px;
+    line-height: 1.55;
+}
+
+.server-key-command {
+    margin: 10px 0;
+    padding: 11px 12px;
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-radius: 7px;
+    background: rgba(148, 163, 184, 0.07);
+}
+
+.server-key-command-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
+}
+
+.server-key-command code {
+    display: block;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+    font-family: monospace;
+    font-size: 13px;
+    line-height: 1.6;
+    color: inherit;
+}
+
+.copy-command-button {
+    width: auto;
+    flex: 0 0 auto;
+    margin: 0;
+    padding: 7px 11px;
+    border-radius: 6px;
+    background: #475569;
+    color: #ffffff;
+    font-size: 12px;
+}
+
+.copy-command-button:hover {
+    background: #334155;
+}
+
+/* =========================
+   END SERVER PUBLIC KEY GUIDE
+========================= */
+
 button {
     border: none;
     border-radius: 7px;

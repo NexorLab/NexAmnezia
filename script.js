@@ -176,6 +176,9 @@ function updateConnectionModeUI() {
     const serverPublicKeyInput =
         document.getElementById("publicKey");
 
+    const serverPublicKeyGuide =
+        document.getElementById("serverPublicKeyGuide");
+
     warpSettings.classList.toggle("hidden", isCustom);
     warpApiUrlInput.disabled = isCustom;
 
@@ -195,6 +198,8 @@ function updateConnectionModeUI() {
         ? "Required. Enter the public key of your WireGuard or AmneziaWG server."
         : "Optional. The WARP server public key is used automatically unless you enter a different key.";
 
+    serverPublicKeyGuide.classList.toggle("hidden", !isCustom);
+
     serverPublicKeyInput.placeholder = isCustom
         ? "Required - Server public key"
         : "Optional - Server public key";
@@ -203,6 +208,59 @@ function updateConnectionModeUI() {
 
     clearQrCode();
 }
+
+/*
+ * Copy the WireGuard / AmneziaWG server public-key command.
+ */
+
+document.querySelectorAll(".copy-command-button").forEach((button) => {
+
+    button.addEventListener("click", async () => {
+
+        const command = button.dataset.copyCommand;
+
+        if (!command) {
+            return;
+        }
+
+        try {
+
+            await navigator.clipboard.writeText(command);
+
+        } catch (error) {
+
+            const temporaryInput = document.createElement("textarea");
+
+            temporaryInput.value = command;
+            temporaryInput.setAttribute("readonly", "");
+            temporaryInput.style.position = "fixed";
+            temporaryInput.style.opacity = "0";
+
+            document.body.appendChild(temporaryInput);
+
+            temporaryInput.select();
+
+            let copied = false;
+
+            try {
+                copied = document.execCommand("copy");
+            } catch (copyError) {
+                copied = false;
+            }
+
+            temporaryInput.remove();
+
+            if (!copied) {
+                alert("Could not copy the command. Please copy it manually.");
+                return;
+            }
+        }
+
+        alert("Command copied.");
+
+    });
+
+});
 
 function getValidatedWarpApiUrl() {
 

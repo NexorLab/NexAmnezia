@@ -469,6 +469,50 @@
             <p class="help" id="serverPublicKeyHelp">
                 Required for Custom Server mode. In WARP Mode, the WARP server public key is used automatically unless you enter a different key.
             </p>
+<div class="server-key-guide hidden" id="serverPublicKeyGuide">
+    <details>
+        <summary>How to find your Server Public Key</summary>
+
+        <p>
+            Connect to your VPS via SSH and run the command matching
+            the VPN service installed on your server.
+        </p>
+
+        <div class="server-key-command">
+            <div class="server-key-command-heading">
+                <strong>WireGuard</strong>
+                <button
+                    type="button"
+                    class="copy-command-button"
+                    data-copy-command="sudo wg show all public-key"
+                >
+                    Copy command
+                </button>
+            </div>
+            <code>sudo wg show all public-key</code>
+        </div>
+
+        <div class="server-key-command">
+            <div class="server-key-command-heading">
+                <strong>AmneziaWG</strong>
+                <button
+                    type="button"
+                    class="copy-command-button"
+                    data-copy-command="sudo awg show all public-key"
+                >
+                    Copy command
+                </button>
+            </div>
+            <code>sudo awg show all public-key</code>
+        </div>
+
+        <p class="help">
+            If multiple interfaces are listed, use the public key
+            belonging to the VPN tunnel you are configuring.
+            Never share your server's private key.
+        </p>
+    </details>
+</div>
 
 
             <label for="allowedIPs">
