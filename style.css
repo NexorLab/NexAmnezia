@@ -668,3 +668,68 @@ footer {
         flex-basis: 76px;
     }
 }
+/* =========================
+   CONFIGURATION QR CODE
+========================= */
+
+.qr-panel {
+    margin-top: 18px;
+    padding: 18px;
+    border: 1px solid #334155;
+    border-radius: 10px;
+    background: #0f172a;
+}
+
+.qr-panel-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.qr-panel-heading h3 {
+    margin: 0;
+    font-size: 17px;
+}
+
+.qr-local-label {
+    color: #67e8f9;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.qr-warning {
+    margin: 0 0 16px;
+    color: #fbbf24;
+    font-size: 13px;
+    line-height: 1.55;
+    text-align: center;
+}
+
+.qr-code {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 352px;
+    max-width: 100%;
+    padding: 16px;
+    margin: 0 auto;
+    border-radius: 8px;
+    background: #ffffff;
+}
+
+.qr-code canvas,
+.qr-code img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+}
+
+.qr-status {
+    margin: 12px 0 0;
+    color: #94a3b8;
+    font-size: 13px;
+    line-height: 1.5;
+    text-align: center;
+}
