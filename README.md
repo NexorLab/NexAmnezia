@@ -16,6 +16,8 @@ NexAmnezia supports two independent connection modes:
 - Automatic client key generation.
 - Import an existing client private key and derive its public key.
 - Show/hide private key visibility.
+- Generate a QR code locally for the complete configuration.
+- QR code generation works offline and does not send configuration data to third-party services.
 - Configurable server endpoint, port, MTU, client address, and DNS.
 - Configurable WARP API endpoint.
 - WARP API URL is saved locally in the browser.
@@ -157,6 +159,7 @@ The `/test` endpoint is only a connection and public-key validation test. It doe
 ## Privacy and Security
 
 - Client private keys are generated and handled locally in the browser.
+- Configuration QR codes are generated locally and contain the complete configuration, including the client private key. Treat them as sensitive information.
 - The private key is not sent to the NexAmnezia Worker.
 - In WARP Mode, the client public key is sent to your configured Worker for registration.
 - The Worker communicates with the upstream WARP API.
@@ -184,7 +187,14 @@ NexAmnezia bundles TweetNaCl for local client key generation.
 - License: Unlicense
 - License text: `vendor/TWEETNACL-LICENSE.txt`
 
-The third-party library retains its own license. The MIT license in the repository root applies to the original NexAmnezia project code.
+NexAmnezia also bundles QRCode.js to generate configuration QR codes locally in the browser.
+
+- Library: [QRCode.js](https://github.com/davidshimjs/qrcodejs)
+- Version: 1.0.0
+- License: MIT
+- License text: `vendor/QRCODEJS-LICENSE.txt`
+
+Each third-party library retains its own license. The MIT license in the repository root applies to the original NexAmnezia project code.
 
 ## License
 

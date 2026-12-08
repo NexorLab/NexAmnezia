@@ -4,6 +4,26 @@ const downloadBtn = document.getElementById("downloadBtn");
 const newKeysBtn = document.getElementById("newKeysBtn");
 
 const configBox = document.getElementById("config");
+
+const qrBtn = document.getElementById("qrBtn");
+const qrPanel = document.getElementById("qrPanel");
+const qrCodeBox = document.getElementById("qrCode");
+const qrStatus = document.getElementById("qrStatus");
+
+/*
+ * Clear the QR code whenever the configuration changes.
+ */
+function clearQrCode() {
+
+    qrCodeBox.replaceChildren();
+
+    qrPanel.classList.add("hidden");
+
+    qrBtn.textContent = "Show QR Code";
+    qrBtn.setAttribute("aria-expanded", "false");
+
+    qrStatus.textContent = "";
+}
 const clientPublicKeyBox =
     document.getElementById("clientPublicKey");
 
@@ -180,6 +200,8 @@ function updateConnectionModeUI() {
         : "Optional - Server public key";
 
     configBox.value = "";
+
+    clearQrCode();
 }
 
 function getValidatedWarpApiUrl() {
@@ -366,6 +388,8 @@ function generateClientKeys() {
         warpData = null;
         configBox.value = "";
 
+        clearQrCode();
+
         return true;
 
     } catch (error) {
@@ -431,6 +455,8 @@ function syncClientKeyFromInput() {
         warpData = null;
 
         configBox.value = "";
+
+        clearQrCode();
     }
 
     if (!isValidBase64Key(value)) {
@@ -621,6 +647,8 @@ function selectEndpoint(
 
 
     configBox.value = "";
+
+    clearQrCode();
 }
 
 
@@ -798,6 +826,8 @@ function updateAwgVersionVisibility() {
     const isAwg2 = awgVersionSelect.value === "2.0";
     awg2SParameters.classList.toggle("hidden", !isAwg2);
     configBox.value = "";
+
+    clearQrCode();
 }
 
 /*
@@ -1564,6 +1594,7 @@ async function generateConfig() {
      * Display generated configuration.
      */
 
+    clearQrCode();
     configBox.value =
         lines.join("\n");
 }
@@ -1614,6 +1645,8 @@ warpApiUrlInput.addEventListener("change", () => {
     warpData = null;
 
     configBox.value = "";
+
+    clearQrCode();
 });
 
 // Update the public key whenever the private key changes.
@@ -1651,6 +1684,8 @@ enableIParameters.addEventListener(
 
         configBox.value = "";
 
+        clearQrCode();
+
     }
 );
 
@@ -1683,6 +1718,8 @@ newKeysBtn.addEventListener(
 
 
         configBox.value = "";
+
+        clearQrCode();
 
 
         alert(
@@ -1760,6 +1797,83 @@ copyBtn.addEventListener(
 
         }
 
+    }
+);
+
+
+/*
+ * Generate or hide the configuration QR code.
+ * The complete configuration stays inside this browser.
+ */
+
+qrBtn.addEventListener(
+    "click",
+    () => {
+
+        const config = configBox.value;
+
+        if (!config.trim()) {
+
+            alert("Generate a configuration first.");
+
+            return;
+        }
+
+        // Clicking again hides and clears the QR code.
+        if (!qrPanel.classList.contains("hidden")) {
+
+            clearQrCode();
+
+            return;
+        }
+
+        qrCodeBox.replaceChildren();
+        qrStatus.textContent = "";
+
+        qrPanel.classList.remove("hidden");
+
+        qrBtn.textContent = "Hide QR Code";
+        qrBtn.setAttribute("aria-expanded", "true");
+
+        if (
+            typeof QRCode === "undefined" ||
+            !QRCode.CorrectLevel
+        ) {
+
+            qrStatus.textContent =
+                "QR library failed to load. Please reload the application.";
+
+            return;
+        }
+
+        try {
+
+            new QRCode(
+                qrCodeBox,
+                {
+                    text: config,
+                    width: 400,
+                    height: 400,
+                    colorDark: "#000000",
+                    colorLight: "#ffffff",
+                    correctLevel: QRCode.CorrectLevel.L
+                }
+            );
+
+            qrStatus.textContent =
+                "QR code generated locally. It contains your full configuration, including your private key. Keep it private.";
+
+        } catch (error) {
+
+            qrCodeBox.replaceChildren();
+
+            qrStatus.textContent =
+                "This configuration may be too large for a single QR code. Use Copy or Download instead.";
+
+            console.error(
+                "NexAmnezia: QR code generation failed."
+            );
+        }
     }
 );
 

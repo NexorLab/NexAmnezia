@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="style.css">
 
     <script src="vendor/nacl-fast.min.js"></script>
+    <script src="vendor/qrcode.min.js"></script>
 </head>
 
 <body>
@@ -542,6 +543,39 @@
                     Download .conf
                 </button>
 
+                <button
+                    type="button"
+                    id="qrBtn"
+                    aria-controls="qrPanel"
+                    aria-expanded="false"
+                >
+                    Show QR Code
+                </button>
+
+            </div>
+            <div
+                id="qrPanel"
+                class="qr-panel hidden"
+                aria-live="polite"
+            >
+                <div class="qr-panel-heading">
+                    <h3>Configuration QR Code</h3>
+                    <span class="qr-local-label">Generated locally</span>
+                </div>
+
+                <p class="qr-warning">
+                    This QR code contains your full configuration, including your private key.
+                    Keep it private and scan it only with a trusted device.
+                </p>
+
+                <div
+                    id="qrCode"
+                    class="qr-code"
+                    role="img"
+                    aria-label="QR code for the generated configuration"
+                ></div>
+
+                <p id="qrStatus" class="qr-status" role="status"></p>
             </div>
 
         </section>
